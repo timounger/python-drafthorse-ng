@@ -45,6 +45,20 @@ def test_readme_construction_example_pdf16(invoice_document, empty_pdf16_bytes):
 
 
 @pytest.mark.parametrize("invoice_document", ["380"], indirect=True)
+@pytest.mark.parametrize("pdf_fixture", ["empty_pdf16_bytes", "invoice_pdf17_bytes"])
+def test_output_pdf_has_file_identifier(invoice_document, pdf_fixture, request):
+    """
+    PDF/A requires a file identifier in the trailer, whether or not the input has one
+    """
+    xml = invoice_document.serialize(schema="FACTUR-X_EXTENDED")
+    output_pdf = attach_xml(request.getfixturevalue(pdf_fixture), xml)
+
+    identifiers = PdfReader(BytesIO(output_pdf)).trailer.get("/ID")
+    assert identifiers is not None
+    assert len(identifiers) == 2
+
+
+@pytest.mark.parametrize("invoice_document", ["380"], indirect=True)
 def test_readme_construction_example_pdf17(invoice_document, invoice_pdf17_bytes):
     """
     Test using a PDF 1.7 version in order to cover the output intents handling

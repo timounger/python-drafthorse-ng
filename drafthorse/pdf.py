@@ -93,10 +93,8 @@ def attach_xml(original_pdf, xml_data, level=None, metadata=None, lang=None):
     output._header = "%PDF-{}".format(version).encode()
     output.append_pages_from_reader(reader)
 
-    original_pdf_id = reader.trailer.get("/ID")
-    if original_pdf_id:
-        output._ID = original_pdf_id
-        # else : generate some ?
+    # PDF/A requires a file identifier in the trailer
+    output.generate_file_identifiers()
 
     # Extract metadata from XML
     pdf_metadata, profile, version = _extract_xml_info(xml_data, level, metadata)

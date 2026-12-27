@@ -1,6 +1,12 @@
 Changelog
 =========
 
+1.0.2 (2026-12-27)
+------------------
+
+* ``attach_xml`` lost the file identifier of the PDF with current pypdf versions. The output now always
+  contains a file identifier in the trailer, as required by PDF/A.
+
 1.0.1 (2026-10-17)
 ------------------
 
