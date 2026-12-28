@@ -41,9 +41,13 @@ from pypdf.generic import (
 )
 from xml.sax.saxutils import escape as xml_escape
 
+from drafthorse.models import NS_RSM
 from drafthorse.xmp_schema import XMP_SCHEMA
 
 logger = logging.getLogger("drafthorse")
+
+# Names defined by the specifications, in the order of preference
+XML_FILENAMES = ("factur-x.xml", "xrechnung.xml", "zugferd-invoice.xml")
 
 PROFILES = ("MINIMUM", "BASIC WL", "BASIC", "EN 16931", "EXTENDED", "XRECHNUNG")
 
@@ -114,6 +118,62 @@ def attach_xml(original_pdf, xml_data, level=None, metadata=None, lang=None):
     output.write(outbuffer)
     outbuffer.seek(0)
     return outbuffer.read()
+
+
+def extract_xml(pdf):
+    """
+    Extract the invoice XML from a ZUGFeRD / Factur-X PDF
+    Attachments that are not a Cross Industry Invoice are ignored. The XML is
+    neither validated nor changed, use ``Document.parse`` to read it.
+    :param pdf: Input PDF
+    :return: XML data as bytes or None if the PDF does not contain an invoice
+    """
+    if not isinstance(pdf, bytes):
+        raise TypeError("Please supply PDF as bytes.")
+
+    invoices = [
+        (name.lower(), data)
+        for name, data in _get_attachments(PdfReader(BytesIO(pdf)))
+        if _is_invoice_xml(data)
+    ]
+    for filename in XML_FILENAMES:
+        for name, data in invoices:
+            if name == filename:
+                return data
+    return invoices[0][1] if invoices else None
+
+
+def _get_attachments(reader):
+    """
+    Get the attachments of the document and the associated files of the catalog.
+    Some PDFs only contain one of them.
+    :return: List of file name and content
+    """
+    attachments = [
+        (name, data) for name, files in reader.attachments.items() for data in files
+    ]
+    associated_files = reader.trailer["/Root"].get("/AF")
+    if associated_files is not None:
+        for filespec in associated_files.get_object():
+            filespec = filespec.get_object()
+            embedded_files = filespec.get("/EF", DictionaryObject()).get_object()
+            stream = embedded_files.get("/F", embedded_files.get("/UF"))
+            if stream is not None:
+                name = filespec.get("/UF", filespec.get("/F", ""))
+                attachments.append((str(name), stream.get_object().get_data()))
+    return attachments
+
+
+def _is_invoice_xml(data):
+    """
+    Check if an attachment is a Cross Industry Invoice
+    """
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    try:
+        root = etree.fromstring(data, parser)
+    except (etree.XMLSyntaxError, ValueError):
+        return False
+    return root.tag == "{%s}CrossIndustryInvoice" % NS_RSM
 
 
 def _default_output_intent():

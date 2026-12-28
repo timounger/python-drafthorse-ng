@@ -20,14 +20,14 @@ The package is not published on PyPI. Install it directly from GitHub, pinned to
 
 .. code-block:: bash
 
-    pip install "drafthorse-ng @ git+https://github.com/timounger/python-drafthorse-ng.git@v1.0.1"
+    pip install "drafthorse-ng @ git+https://github.com/timounger/python-drafthorse-ng.git@v1.1.0"
 
 The same line can be used in a ``requirements.txt``.
 
 This is a low-level python implementation of the ZUGFeRD XML format. ZUGFeRD is a German
 format for sending digital invoices. ZUGFeRD XML files are to be attached to a PDF
 file. This library can be used to generate or parse the contents of this XML file as well as
-attach it to a PDF. We do not support parsing PDF files (for now).
+attach it to a PDF and extract it from a PDF.
 
 By low-level, we mean that this library tries to model the ZUGFeRD data model 1:1 without any
 further abstractions or simplifications. You can set and parse most parameters defined in ZUGFeRD
@@ -159,6 +159,12 @@ Generating::
     with open("output.pdf", "wb") as f:
         f.write(new_pdf_bytes)
 
+    # Extract the XML from a PDF, the result is None if there is no invoice
+    from drafthorse.pdf import extract_xml
+
+    xml = extract_xml(new_pdf_bytes)
+    doc = Document.parse(xml)
+
 ``Document.serialize()`` will validate the generated XML against the specified schema and raise an error if it is not valid. If you want to avoid validation, you can set the ``schema`` parameter to ``None``.
 
 The XSDs only check the structure. To additionally check the business rules and code lists of the
@@ -166,7 +172,7 @@ official Factur-X schematron, install the optional dependency and pass ``schemat
 
 .. code-block:: bash
 
-    pip install "drafthorse-ng[schematron] @ git+https://github.com/timounger/python-drafthorse-ng.git@v1.0.1"
+    pip install "drafthorse-ng[schematron] @ git+https://github.com/timounger/python-drafthorse-ng.git@v1.1.0"
 
 .. code-block:: python
 

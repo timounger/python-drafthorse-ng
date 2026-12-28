@@ -1,6 +1,11 @@
 Changelog
 =========
 
+1.1.0 (2026-12-28)
+------------------
+
+* New function ``drafthorse.pdf.extract_xml`` returns the invoice XML of a ZUGFeRD / Factur-X PDF.
+
 1.0.2 (2026-12-27)
 ------------------
 
@@ -56,6 +61,9 @@ Backwards incompatible changes
   ``LineTradeAllowanceCharge`` (``LineSettlement.allowance_charge``), ``LineApplicableTradeTax``,
   ``LineBillingSpecifiedPeriod``, ``LineShipToTradeParty``, ``LineUltimateShipToTradeParty``,
   ``LineLegalOrganization`` and ``LineSettlementAdditionalReferencedDocument``.
+* ``reason_code`` of allowances and charges is now a ``CodeField``, as it can contain a list ID.
+  Assigning a string still works, but ``str(reason_code)`` returns ``95 ()`` instead of ``95``. Use
+  ``reason_code._text`` to read the code.
 * Elements the XSD allows only once are single fields instead of containers:
   ``TradeAllowanceCharge.trade_tax``, ``LineSettlement.invoice_referenced_document``,
   ``PaymentMeans.information``, ``PaymentTerms.partial_amount`` and

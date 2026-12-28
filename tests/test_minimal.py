@@ -6,7 +6,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 from lxml import etree
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import NameObject
 
 from drafthorse.models.accounting import (
     AppliedTradeTax,
@@ -30,7 +31,7 @@ from drafthorse.models.trade import (
     TradeAgreement,
 )
 from drafthorse.models.tradelines import LineItem
-from drafthorse.pdf import attach_xml
+from drafthorse.pdf import attach_xml, extract_xml
 
 
 @pytest.mark.parametrize("invoice_document", ["380"], indirect=True)
@@ -621,6 +622,74 @@ def test_attach_xml_keeps_higher_pdf_version(
     assert (
         _attachment_info(attach_xml(invoice_pdf17_bytes, xml))["header"] == b"%PDF-1.7"
     )
+
+
+def _pdf_with_attachments(pdf_bytes, *attachments):
+    writer = PdfWriter(clone_from=BytesIO(pdf_bytes))
+    for name, data in attachments:
+        writer.add_attachment(name, data)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+@pytest.mark.parametrize(
+    "sample",
+    ["zugferd_2p5_EN16931_E05_01_Einfach.xml", "zugferd_2p5_XRECHNUNG_Einfach.xml"],
+)
+def test_extract_xml(sample, empty_pdf16_bytes):
+    with open(os.path.join(os.path.dirname(__file__), "samples", sample), "rb") as f:
+        xml = f.read()
+
+    assert extract_xml(attach_xml(empty_pdf16_bytes, xml)) == xml
+
+
+@pytest.mark.parametrize("removed_key", ["/AF", "/Names"])
+def test_extract_xml_with_single_reference(
+    removed_key, invoice_document, empty_pdf16_bytes
+):
+    xml = invoice_document.serialize(schema="FACTUR-X_EXTENDED")
+    writer = PdfWriter(clone_from=BytesIO(attach_xml(empty_pdf16_bytes, xml)))
+    del writer.root_object[NameObject(removed_key)]
+    output = BytesIO()
+    writer.write(output)
+
+    assert extract_xml(output.getvalue()) == xml
+
+
+def test_extract_xml_ignores_other_attachments(invoice_document, empty_pdf16_bytes):
+    xml = invoice_document.serialize(schema="FACTUR-X_EXTENDED")
+    others = [("a.txt", b"text"), ("b.xml", b"<other/>"), ("factur-x.xml", b"<broken")]
+
+    pdf = _pdf_with_attachments(empty_pdf16_bytes, *others)
+    assert extract_xml(pdf) is None
+
+    pdf = _pdf_with_attachments(empty_pdf16_bytes, *others, ("invoice.xml", xml))
+    assert extract_xml(pdf) == xml
+
+
+def test_extract_xml_prefers_specified_name(invoice_document, empty_pdf16_bytes):
+    xml = invoice_document.serialize(schema="FACTUR-X_EXTENDED")
+    other_xml = xml.replace(b"</rsm:", b"\n</rsm:", 1)
+    pdf = _pdf_with_attachments(
+        empty_pdf16_bytes, ("a.xml", other_xml), ("ZUGFeRD-invoice.xml", xml)
+    )
+
+    assert extract_xml(pdf) == xml
+
+
+def test_extract_xml_without_invoice(empty_pdf16_bytes):
+    assert extract_xml(empty_pdf16_bytes) is None
+    with pytest.raises(TypeError):
+        extract_xml("invalid_pdf_type")
+
+
+def test_reason_code_is_readable():
+    allowance = TradeAllowanceCharge()
+    allowance.reason_code = "95"
+
+    assert allowance.reason_code._text == "95"
+    assert str(allowance.reason_code) == "95 ()"
 
 
 def test_parse_does_not_modify_input():
